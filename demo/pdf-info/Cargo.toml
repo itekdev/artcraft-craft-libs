@@ -1,0 +1,17 @@
+[package]
+name = "pdf-info"
+description = "Demo command line app: print a PDF's document properties as JSON"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-pdf = { workspace = true, features = ["read"] }
+serde = { workspace = true }
+serde_json = { workspace = true }

@@ -10222,6 +10222,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdf-info"
+version = "0.1.0"
+dependencies = [
+ "craft-pdf 0.1.0",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pdf-writer"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
