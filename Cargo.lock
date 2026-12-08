@@ -10231,6 +10231,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdf-render"
+version = "0.1.0"
+dependencies = [
+ "craft-pdf 0.1.0",
+ "craft-png",
+]
+
+[[package]]
+name = "pdf-thumbnails"
+version = "0.1.0"
+dependencies = [
+ "craft-behavior",
+ "craft-dialogs",
+ "craft-host",
+ "craft-pages",
+ "craft-pdf 0.1.0",
+ "craft-theme",
+ "craft-ui",
+ "eframe",
+ "egui",
+ "kurbo",
+]
+
+[[package]]
 name = "pdf-writer"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

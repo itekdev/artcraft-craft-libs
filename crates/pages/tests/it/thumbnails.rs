@@ -66,6 +66,29 @@ fn a_wide_thumbnail_strip_keeps_pages_in_one_column() {
     assert!(second.top() >= first.bottom(), "the strip stays in page order vertically: {first:?}, {second:?}");
 }
 
+/// The row arrangement puts the pages side by side and runs past a narrow room, which scrolls sideways.
+#[trial]
+fn a_thumbnail_row_runs_sideways_past_a_narrow_room() {
+    let pages = DemoPages::new(12);
+    let mut picked = Selection::default();
+    let mut fixture = Fixture::new(move |ui| {
+        let _ = PageThumbnails::new("Pages", &pages, &mut picked, 0, PAPER).arrangement(ThumbnailArrangement::Row).show(ui);
+    });
+    fixture.room(vec2(400.0, 400.0)).settle();
+    let first = fixture.by_label("Page 1").expect("first page").rect;
+    let second = fixture.by_label("Page 2").expect("second page").rect;
+    assert!(second.left() >= first.right(), "pages follow each other sideways: {first:?}, {second:?}");
+    assert!((second.top() - first.top()).abs() < 1.0, "pages share one row: {first:?}, {second:?}");
+    let last = fixture.by_label("Page 12");
+    // The bar for the overflow lies along the bottom edge of the room, as long as the share of the row in view.
+    let bar = fixture.frame_clipped_shapes().into_iter().find_map(|(_, shape)| match shape {
+        egui::Shape::Rect(r) if r.rect.height() < 14.0 && r.rect.bottom() >= 399.0 && r.rect.width() < 399.0 => Some(r.rect),
+        _ => None,
+    });
+    assert!(bar.is_some(), "a scroll bar shows along the bottom for the part of the row out of view");
+    assert!(last.is_none_or(|last| last.rect.left() >= 400.0), "the last page is out of the narrow room: {last:?}");
+}
+
 #[trial]
 fn organize_keeps_room_above_and_below_landscape_pages() {
     struct Landscape(DemoPages);

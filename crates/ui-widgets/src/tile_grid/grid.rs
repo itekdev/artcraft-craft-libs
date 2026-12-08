@@ -29,8 +29,8 @@ use crate::runtime::commands::FireSource;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, Flags, FocusLook, RuleKind, StyleColor, StyleCx};
 use craft_behavior::{
-    ColumnKey, ColumnWidth, DisplayOrder as _, DropOperation, EditEvent, HitLevel, HitPriority, Intent, ItemLayout as _, ItemSource, Metrics, Mixed,
-    NavShape, PartKey, PointerButton, PressPhase, Roving, Selection, Sense,
+    Axis, ColumnKey, ColumnWidth, DisplayOrder as _, DropOperation, EditEvent, HitLevel, HitPriority, Intent, ItemLayout as _, ItemSource, Metrics,
+    Mixed, NavShape, PartKey, PointerButton, PressPhase, Roving, Selection, Sense,
 };
 use craft_keymap::{Chord, Key, Mods};
 use egui::{CornerRadius, Pos2, Rect, Response, Ui, Vec2, pos2, vec2};
@@ -269,6 +269,9 @@ impl GridSizes {
 /// The share of the grid's view one wheel notch scrolls (LightCraft's filmstrip).
 const WHEEL_SHARE: f32 = 1.0 / 3.0;
 
+/// The room a strip's cards are sized in: wider than any strip of cards, so no card is narrowed to fit.
+const STRIP_REACH: f32 = 1.0e7;
+
 /// A grid of tiles: one Tab stop, the selection rules of the collection contract, type-ahead on the tiles' names (with
 /// `type_ahead`), rename in place (F2, or a slow second click on the caption of the only selected tile), drag to reorder, files dropped from the OS, and the request for the app's context
 /// menu. A double click on the background reports `CollectionEvent::EmptyActivated` (an import, in FilmCraft). One wheel
@@ -336,6 +339,9 @@ pub struct TileGrid<'a, K: Clone + Eq + Hash + Send + Sync + 'static> {
     /// thumbnail side; `zoom` and `thumb_size` do not apply.
     #[prop(flag)]
     content_cells: bool,
+    /// The cards stand in one row as wide as they need, and the grid takes its natural height: the body around it
+    /// scrolls it sideways ([`TileGrid::strip`]).
+    strip: bool,
     /// The columns of cards a grid that takes its width from its content asks for: its width holds this many cards and
     /// their gaps. 0 asks for one card, and the content decides the rest.
     #[prop]
@@ -512,6 +518,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
             insert_gaps: None,
             thumb_size: None,
             content_cells: false,
+            strip: false,
             card_columns: 0,
             caption: CaptionPlace::Below,
             detail_line: false,
@@ -608,6 +615,16 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
         self
     }
 
+    /// Lays the cards out in one row, as wide as it takes, with the grid's natural height: a strip of thumbnails that
+    /// a horizontally scrolling body around it (`Scroll::horizontal`) scrolls. The grid owns no scroll of its own, and
+    /// the picture size still comes from the zoom. Groups and the tail are not laid out in a strip.
+    #[must_use]
+    pub fn strip(mut self, on: bool) -> Self {
+        self.strip = on;
+        self.items = self.items.overflow(if on { Axis::X } else { Axis::Y }).natural_height(on);
+        self
+    }
+
     /// Tiles show a check box (`Tile::check`) and Space toggles the lead tile's check. A toggle of a check reports
     /// `CollectionEvent::Item` with `TilePartEvent::Check`, as a click on the check box does.
     #[must_use]
@@ -667,7 +684,8 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
 
     /// A card is the picture plus what the tile adds around it in every tiling.
     fn laid_out(&self, source: &dyn ItemSource<K>, room: Vec2, item: Option<Vec2>, cx: &StyleCx<'_>) -> GridLayout {
-        let width = room.x.max(1.0);
+        // A strip's cards never wrap, so they are sized as in a room wider than any strip; the layout is as wide as they are.
+        let width = if self.strip { STRIP_REACH } else { room.x.max(1.0) };
         let style = GridSizes::of(cx, self);
         let ruled = self.group_heads == GroupHeads::Rule;
         let mut spacing = style.spacing(self.caption).ruled(ruled);
@@ -675,6 +693,12 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
         // A card never outgrows the grid: in a column narrower than a card the card takes the column.
         let mut side = self.picture_side(&style, item, around).min(width - 2.0 * spacing.inset - around.size().x).max(1.0);
         let aspect = self.picture_aspect(item, around);
+        let width = if self.strip {
+            let cards = source.len() as f32;
+            (cards * (side + around.width()) + (cards - 1.0).max(0.0) * spacing.gap + 2.0 * spacing.inset).max(1.0)
+        } else {
+            width
+        };
         let tail_height = self.items.row_height.of(cx);
         let groups = self.shown_groups();
         let rule = if self.justified { ColumnRule::Zoom } else { self.column_rule };

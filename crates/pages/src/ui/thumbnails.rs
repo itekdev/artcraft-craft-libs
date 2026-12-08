@@ -27,8 +27,9 @@ use super::view::PageSource;
 use craft_behavior::{CopyKeys, EditEvent, IconId, MiddleButton, Selection, SelectionChange, SelectionModel as _, keyed};
 use craft_ui::contract::{
     Bind, CollectionEvent, ContextMenuRequest, DropAt, DropKind, DropPlace, IdSource, NoValue, OsFiles, Outcome, PendingDrop, Props as _,
-    ReorderMove, ReorderRule, Show as _, ShowCollection as _, Sizing,
+    ReorderMove, ReorderRule, Scroll, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
 };
+use craft_ui::layout_components::Stack;
 use craft_ui::list::{ThumbAspect, ToggleState};
 use craft_ui::primitives::textures::{Priority, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, texture_side};
 use craft_ui::runtime::commands::CommandRef;
@@ -176,6 +177,9 @@ pub enum ThumbnailArrangement {
     Strip,
     /// The Organize grid: no size row, check boxes, actions in the band and insert gaps when editable.
     Organize,
+    /// The thumbnails in one row that scrolls sideways only, over the size row: the panel's width is the window's,
+    /// and the row runs past it.
+    Row,
 }
 
 /// The panel's result.
@@ -423,6 +427,7 @@ impl<'a> PageThumbnails<'a> {
             picks_beside_current,
         } = self;
         let organize = arrangement == ThumbnailArrangement::Organize;
+        let row = arrangement == ThumbnailArrangement::Row;
         let env = Env::of(ui);
         let words = env.words::<ThumbnailWords>();
         let count = source.page_count();
@@ -433,10 +438,6 @@ impl<'a> PageThumbnails<'a> {
             ThumbnailSlider::new(words.size.clone(), Bind::bound(zoom), THUMBNAIL_ZOOM).show(ui);
         }
         let range = if organize { ORGANIZE_ZOOM } else { THUMBNAIL_ZOOM };
-        let grid_zoom = match zoom {
-            Some(zoom) => GridZoom::Bound(Bind::bound(zoom), range),
-            None => GridZoom::Fixed(1.0),
-        };
         // The grid holds the selection while it shows, so the tiles' checks read the picked set as it was before.
         let checked: Vec<bool> = if organize { (0..count).map(|page| picked.contains(&page)).collect() } else { Vec::new() };
 
@@ -455,67 +456,80 @@ impl<'a> PageThumbnails<'a> {
         let new_page = count + groups.len();
         let tail: Vec<TailRow<usize>> = if new_page_row { vec![TailRow::new(new_page, words.new_page.clone())] } else { Vec::new() };
         let aspect = grid_aspect(source, organize);
-        let mut grid = TileGrid::<usize>::new(label)
-            .id_source(id)
-            .selection(Bind::bound(&mut *picked))
-            .aspect(aspect)
-            .zoom(grid_zoom)
-            .caption(caption)
-            .current(Some(current))
-            .picks_beside_current(picks_beside_current)
-            .groups(&groups)
-            .tail(&tail);
-        if !organize {
-            grid = grid.card_columns(1).sizing(Sizing::Content);
-        }
-        if let Some(page) = reveal {
-            grid = grid.reveal(page);
-        }
-        if let Some(button) = middle_button {
-            grid = grid.middle_button(button);
-        }
-        grid = grid.invert_middle(invert_middle);
-        if !groups.is_empty() {
-            grid = grid.collapsible();
-        }
-        if organize {
-            grid = grid.checks(true).action_place(TileActionPlace::Band);
-        }
-        if editable {
-            grid = editing(grid, &words, organize, new_page, insert_label);
-        }
         let ctx = ui.ctx().clone();
         let thumbnails = Thumbnails::<usize>::in_context(&ctx, "page-thumbnails", ThumbnailOptions::new().max_side(texture_side(&ctx)));
-        let shown = grid.show_items(ui, &tiles, &mut |&page, _| {
-            let page_label = source.page_label(page);
-            let page_marks = marks.map(|marks| marks(page)).unwrap_or_default();
-            let mut accessible = vec![words.page.fill(&[("label", page_label.as_str())])];
-            let mut tile = Tile::new(page_label);
-            if page_marks.hidden {
-                accessible.push(words.hidden.as_str().to_owned());
-                tile = tile.hidden();
+        // The row's body may run twice in a pass, so the grid is built whole inside each run.
+        let mut show_grid = |ui: &mut Ui| {
+            let grid_zoom = match zoom.as_deref_mut() {
+                Some(zoom) => GridZoom::Bound(Bind::bound(zoom), range),
+                None => GridZoom::Fixed(1.0),
+            };
+            let mut grid = TileGrid::<usize>::new(label.clone())
+                .id_source(id)
+                .selection(Bind::bound(&mut *picked))
+                .aspect(aspect)
+                .zoom(grid_zoom)
+                .caption(caption)
+                .current(Some(current))
+                .picks_beside_current(picks_beside_current)
+                .groups(&groups)
+                .tail(&tail);
+            if row {
+                grid = grid.strip(true);
+            } else if !organize {
+                grid = grid.card_columns(1).sizing(Sizing::Content);
             }
-            if page_marks.animated {
-                tile = tile.mark(TileMark::new(IconId::new("star"), words.animated.clone()));
+            if let Some(page) = reveal {
+                grid = grid.reveal(page);
+            }
+            if let Some(button) = middle_button {
+                grid = grid.middle_button(button);
+            }
+            grid = grid.invert_middle(invert_middle);
+            if !groups.is_empty() {
+                grid = grid.collapsible();
             }
             if organize {
-                let on = checked.get(page).copied().unwrap_or(false);
-                tile = tile.check(if on { ToggleState::On } else { ToggleState::Off });
-                for (at, (icon, command)) in actions.iter().enumerate() {
-                    tile = match action_label {
-                        Some(label) => tile.action_named(icon.clone(), command.clone(), label(at, page)),
-                        None => tile.action(icon.clone(), command.clone()),
-                    };
-                }
+                grid = grid.checks(true).action_place(TileActionPlace::Band);
             }
-            let thumbs = &thumbnails;
-            tile.accessible_name(accessible.join(", ")).thumb(page_aspect(source, page), move |cx, rect| {
-                let ctx = cx.painter.ctx().clone();
-                let request = ThumbRequest::for_cell(rect.width().max(rect.height()), cx.painter.pixels_per_point());
-                let state = thumbs.state(&ctx, source, &page, &request, Priority::VISIBLE);
-                thumbs.paint(cx, rect, &state, &ThumbPaint::default().paper(paper));
+            if editable {
+                grid = editing(grid, &words, organize, new_page, insert_label);
+            }
+            grid.show_items(ui, &tiles, &mut |&page, _| {
+                let page_label = source.page_label(page);
+                let page_marks = marks.map(|marks| marks(page)).unwrap_or_default();
+                let mut accessible = vec![words.page.fill(&[("label", page_label.as_str())])];
+                let mut tile = Tile::new(page_label);
+                if page_marks.hidden {
+                    accessible.push(words.hidden.as_str().to_owned());
+                    tile = tile.hidden();
+                }
+                if page_marks.animated {
+                    tile = tile.mark(TileMark::new(IconId::new("star"), words.animated.clone()));
+                }
+                if organize {
+                    let on = checked.get(page).copied().unwrap_or(false);
+                    tile = tile.check(if on { ToggleState::On } else { ToggleState::Off });
+                    for (at, (icon, command)) in actions.iter().enumerate() {
+                        tile = match action_label {
+                            Some(label) => tile.action_named(icon.clone(), command.clone(), label(at, page)),
+                            None => tile.action(icon.clone(), command.clone()),
+                        };
+                    }
+                }
+                let thumbs = &thumbnails;
+                tile.accessible_name(accessible.join(", ")).thumb(page_aspect(source, page), move |cx, rect| {
+                    let ctx = cx.painter.ctx().clone();
+                    let request = ThumbRequest::for_cell(rect.width().max(rect.height()), cx.painter.pixels_per_point());
+                    let state = thumbs.state(&ctx, source, &page, &request, Priority::VISIBLE);
+                    thumbs.paint(cx, rect, &state, &ThumbPaint::default().paper(paper));
+                })
             })
-        });
+        };
+        let shown = if row { Stack::new().fill().scroll(Scroll::horizontal()).show(ui, |ui, _| show_grid(ui)).inner } else { Some(show_grid(ui)) };
+        let Some(shown) = shown else {
+            return PageThumbnailsOutput { response: ui.response(), events, drop_target: None, file_gap: None, auto_scrolling: false };
+        };
 
         for event in shown.events {
             match event {
