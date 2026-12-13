@@ -103,6 +103,7 @@ pub(super) struct Rows<K> {
 }
 
 const SCROLL: craft_behavior::PartKey = craft_behavior::PartKey::new("items_scroll");
+const HSCROLL: craft_behavior::PartKey = craft_behavior::PartKey::new("items_hscroll");
 const SECTION: craft_behavior::PartKey = craft_behavior::PartKey::new("section");
 /// The band of the line between two rows that an edge press takes (`Collection::edge_press`).
 const EDGE: craft_behavior::PartKey = craft_behavior::PartKey::new("items_edge");
@@ -238,6 +239,9 @@ pub(super) struct ItemsHooks<'s, 'r, C: Collection> {
     /// across the width the column settles on.
     from_content: (bool, bool),
     scrolls: bool,
+    /// The rows scroll sideways with a bar along their bottom edge while they run past their width
+    /// (`CollectionProps::hscrolls`).
+    hscrolls: bool,
     /// The collection senses the wheel itself (a tab strip stepping its tabs): the wheel is its own, not the rows'
     /// scroll.
     own_wheel: bool,
@@ -350,6 +354,7 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
             indent_step: 0.0,
             from_content: (false, false),
             scrolls: true,
+            hscrolls: false,
             own_wheel: false,
             in_view: false,
             capped: false,

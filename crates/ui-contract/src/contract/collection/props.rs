@@ -373,6 +373,9 @@ pub struct CollectionProps {
     /// The docked scroll bar always shows, and dragging an end of its thumb zooms the rows: the collection reports
     /// [`CollectionEvent::BarZoom`](super::CollectionEvent::BarZoom), and the app makes its rows taller or shorter by it.
     pub bar_zooms: bool,
+    /// The rows of a collection that scrolls its own rows also scroll sideways with a bar along their bottom edge,
+    /// shown while they run past their width: a single row of tiles (`ColumnRule::SingleRow`).
+    pub hscrolls: bool,
 }
 
 type Payload = Arc<dyn Any + Send + Sync>;
@@ -493,6 +496,7 @@ impl CollectionProps {
             lead_room: false,
             docked_bar: false,
             bar_zooms: false,
+            hscrolls: false,
         }
     }
 
@@ -528,6 +532,13 @@ impl CollectionProps {
     #[must_use]
     pub const fn bar_zooms(mut self, on: bool) -> Self {
         self.bar_zooms = on;
+        self
+    }
+
+    /// Whether the rows scroll sideways with a bar along their bottom edge (`hscrolls`).
+    #[must_use]
+    pub const fn hscrolls(mut self, on: bool) -> Self {
+        self.hscrolls = on;
         self
     }
 

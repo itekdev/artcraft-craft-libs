@@ -1,5 +1,6 @@
 //! The item step's `ShapeHooks`: the pipeline's calls into a collection's rows.
 
+use super::HSCROLL;
 use super::drag::Drags;
 use super::geometry::bar_track;
 use super::header::HeaderMemory;
@@ -103,6 +104,7 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
         let overflow = comp.items().overflow;
         self.capped = comp.items().max_rows.is_some();
         self.scrolls = scrolls_rows(comp.items(), env);
+        self.hscrolls = comp.items().hscrolls;
         self.bar_zooms = comp.items().docked_bar && comp.items().bar_zooms;
         self.own_wheel = crate::contract::Component::sense(comp).intersects(Sense::WHEELS);
         // A collection in the body of a view (a canvas's node graph) leaves the wheel to the view, which pans or zooms
@@ -250,7 +252,8 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
     ) -> Option<Rc<dyn std::any::Any>> {
         let view = self.below_header(content);
         self.place_from_end(view.height());
-        let clear = self.clear_of_bar(view, bar_look(mcx.tokens, mcx.env, comp.items().docked_bar).thickness, rtl);
+        let thickness = bar_look(mcx.tokens, mcx.env, comp.items().docked_bar).thickness;
+        let clear = self.clear_of_hbar(self.clear_of_bar(view, thickness, rtl), thickness);
         let offset = ScrollPos { x: self.offset_x, y: self.in_range(self.offset, view.height()) };
         let mut layout = self.layout.take()?;
         Arc::make_mut(&mut layout).set_view(view.size(), offset);
@@ -288,6 +291,12 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
             self.offset..self.offset + f64::from(view.height()),
         );
         pcx.scroll_with(SCROLL, track, Axis::Y, zoomable(span, self.bar_zooms), look.min_thumb);
+        if self.shows_hbar(view) {
+            let across = f64::from(view.width());
+            let span = ScrollSpan::new(0.0..self.max_offset_x(view.width()) + across, self.offset_x..self.offset_x + across);
+            let track = self.hbar_area(view, look.thickness, pcx.flow.is_rtl());
+            pcx.scroll_with(HSCROLL, track, Axis::X, span, look.min_thumb);
+        }
     }
 
     fn sensed(&mut self, comp: &mut C, cx: &mut Cx<'_, C>) {
@@ -323,6 +332,11 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
         self.follows_end &= self.offset == before;
         self.offset = self.in_range(self.offset, view);
         let header_held = self.header_step(cx);
+        if self.hscrolls
+            && let Some(range) = cx.core.scroll_moved(HSCROLL)
+        {
+            self.offset_x = range.start;
+        }
         self.offset_x = self.offset_x.clamp(0.0, self.max_offset_x(rect.width()));
         self.open_lead(comp);
         self.requested_lead(comp);
@@ -871,6 +885,7 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
             offset: ScrollPos { x: self.offset_x, y: self.offset },
             range: (self.min_offset(rect.height()), self.max_offset(rect.height())),
             bar: self.shows_bar(rect),
+            hbar: self.shows_hbar(rect).then(|| self.hbar_area(rect, bar_look(&env.tokens, env.view(), comp.items().docked_bar).thickness, rtl)),
             docked: comp.items().docked_bar,
             zooms: self.bar_zooms,
             rtl,
@@ -1206,6 +1221,8 @@ struct RowsFrame {
     range: (f64, f64),
     /// The scroll bar shows (`ItemsHooks::shows_bar`).
     bar: bool,
+    /// The track of the sideways scroll bar while it shows (`ItemsHooks::shows_hbar`).
+    hbar: Option<Rect>,
     /// The bar is docked (`CollectionProps::docked_bar`).
     docked: bool,
     /// The ends of the bar's thumb zoom the rows (`CollectionProps::bar_zooms`).
@@ -1295,6 +1312,12 @@ fn paint_scroll_bar(ui: &Ui, env: &Env, core: &mut CxCore<'_>, frame: &RowsFrame
         let span = ScrollSpan::new(least..most + f64::from(rect.height()), offset.y..offset.y + f64::from(rect.height()));
         let state = core.scroll_bar_state(SCROLL);
         ui.painter().extend(ScrollBar::shapes(&look, track, Axis::Y, rtl, &zoomable(span, frame.zooms), &state));
+    }
+    if let Some(track) = frame.hbar {
+        let across = f64::from(rect.width());
+        let span = ScrollSpan::new(0.0..f64::from((content.x - rect.width()).max(0.0)) + across, offset.x..offset.x + across);
+        let state = core.scroll_bar_state(HSCROLL);
+        ui.painter().extend(ScrollBar::shapes(&look, track, Axis::X, rtl, &span, &state));
     }
     let id = core.id;
     middle_mark(ui, env, core.memory.session::<MiddleScroll>(sub(id, "middle")), rect);

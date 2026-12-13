@@ -643,6 +643,14 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
         bind.reborrow().apply(&EditEvent::set(Mixed::Same(before), after, label.clone(), None));
     }
 
+    /// The grid scrolls sideways with a bar along its bottom edge while its tiles run past its width: a single row
+    /// ([`ColumnRule::SingleRow`]) wider than the view.
+    #[must_use]
+    pub fn hscrolls(mut self, on: bool) -> Self {
+        self.items = self.items.hscrolls(on);
+        self
+    }
+
     /// Which keys rate the selected tiles. Digit keys reach the grid as digits only while this is on.
     #[must_use]
     pub fn rating_keys(mut self, keys: RatingKeys) -> Self {

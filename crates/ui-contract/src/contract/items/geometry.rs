@@ -35,6 +35,30 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
         self.scrolls && !self.in_view && (self.bar_zooms || self.max_offset(view.height()) > self.min_offset(view.height()))
     }
 
+    /// Whether the sideways scroll bar shows over the rows' rect `view`: the rows scroll sideways and run past its
+    /// width.
+    pub(super) fn shows_hbar(&self, view: Rect) -> bool {
+        self.hscrolls && self.scrolls && !self.in_view && self.max_offset_x(view.width()) > 0.5
+    }
+
+    /// The sideways bar's track along the bottom of `view`, stopping short of the vertical bar's track while both show.
+    pub(super) fn hbar_area(&self, view: Rect, thickness: f32, rtl: bool) -> Rect {
+        let track = hbar_track(view, thickness);
+        match (self.shows_bar(view), rtl) {
+            (false, _) => track,
+            (true, false) => Rect::from_min_max(track.min, Pos2::new(track.max.x - thickness, track.max.y)),
+            (true, true) => Rect::from_min_max(Pos2::new(track.min.x + thickness, track.min.y), track.max),
+        }
+    }
+
+    /// The rows' rect `view` less the sideways scroll bar's track while that bar shows.
+    pub(super) fn clear_of_hbar(&self, view: Rect, thickness: f32) -> Rect {
+        if !self.shows_hbar(view) {
+            return view;
+        }
+        Rect::from_min_max(view.min, Pos2::new(view.max.x, hbar_track(view, thickness).min.y))
+    }
+
     /// The rows' rect `view` less the scroll bar's track while the bar shows.
     pub(super) fn clear_of_bar(&self, view: Rect, thickness: f32, rtl: bool) -> Rect {
         clear_of_bar(view, self.shows_bar(view), thickness, rtl)
@@ -190,6 +214,11 @@ pub(super) fn clear_of_bar(view: Rect, shows: bool, thickness: f32, rtl: bool) -
     } else {
         Rect::from_min_max(view.min, Pos2::new(track.min.x, view.max.y))
     }
+}
+
+/// The sideways scroll bar's track of `thickness` along the bottom edge of the rows' rect `view`.
+pub(super) fn hbar_track(view: Rect, thickness: f32) -> Rect {
+    Rect::from_min_max(Pos2::new(view.min.x, view.max.y - thickness), view.max)
 }
 
 /// The scroll bar's track of `thickness` along the end edge of the rows' rect `view` (its left edge under right-to-left).

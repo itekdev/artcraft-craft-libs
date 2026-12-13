@@ -177,8 +177,8 @@ pub enum ThumbnailArrangement {
     Strip,
     /// The Organize grid: no size row, check boxes, actions in the band and insert gaps when editable.
     Organize,
-    /// Row mode: number of rows = 1
-    Row,
+    /// A single row of pages that scrolls sideways when it is wider than the view.
+    SingleRow,
 }
 
 /// The panel's result.
@@ -476,8 +476,8 @@ impl<'a> PageThumbnails<'a> {
             .picks_beside_current(picks_beside_current)
             .groups(&groups)
             .tail(&tail);
-        if arrangement == ThumbnailArrangement::Row {
-            grid = grid.column_rule(ColumnRule::SingleRow).sizing(Sizing::FillWidth);
+        if arrangement == ThumbnailArrangement::SingleRow {
+            grid = grid.column_rule(ColumnRule::SingleRow).sizing(Sizing::FillWidth).hscrolls(true);
         } else if !organize {
             grid = grid.card_columns(1).sizing(Sizing::Content);
         }

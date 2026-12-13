@@ -68,19 +68,44 @@ fn a_wide_thumbnail_strip_keeps_pages_in_one_column() {
     assert!(second.top() >= first.bottom(), "the strip stays in page order vertically: {first:?}, {second:?}");
 }
 
-/// Row mode keeps every page in one row, side by side, even in a room too narrow for them all.
+/// Single-row mode keeps every page in one row, side by side, even in a room too narrow for them all.
 #[trial]
-fn a_thumbnail_row_keeps_pages_in_one_row() {
+fn a_single_row_keeps_pages_in_one_row() {
     let pages = DemoPages::new(6);
     let mut picked = Selection::default();
     let mut fixture = Fixture::new(move |ui| {
-        let _ = PageThumbnails::new("Pages", &pages, &mut picked, 0, PAPER).arrangement(ThumbnailArrangement::Row).show(ui);
+        let _ = PageThumbnails::new("Pages", &pages, &mut picked, 0, PAPER).arrangement(ThumbnailArrangement::SingleRow).show(ui);
     });
     fixture.room(vec2(240.0, 400.0)).settle();
     let first = fixture.by_label("Page 1").expect("first page").rect;
     let second = fixture.by_label("Page 2").expect("second page").rect;
     assert!(second.left() >= first.right(), "the row runs in page order sideways: {first:?}, {second:?}");
     assert!(first.top() == second.top(), "the pages share one row: {first:?}, {second:?}");
+}
+
+/// Single-row mode scrolls sideways by a bar along the bottom while its pages run past the width, and shows none while they fit.
+#[trial]
+fn a_single_row_scrolls_sideways_by_its_bar() {
+    let bar = craft_behavior::PartKey::new("items_hscroll");
+    let id = egui::Id::unique("row");
+    let rig = |count: usize| {
+        let pages = DemoPages::new(count);
+        let mut picked = Selection::default();
+        let mut fixture = Fixture::new(move |ui| {
+            let _ = PageThumbnails::new("Pages", &pages, &mut picked, 0, PAPER).arrangement(ThumbnailArrangement::SingleRow).id(id).show(ui);
+        });
+        fixture.room(vec2(240.0, 400.0)).settle();
+        fixture
+    };
+    assert!(rig(1).part_rect(id, bar).is_none(), "a row that fits has no bar");
+    let mut fixture = rig(8);
+    let track = fixture.part_rect(id, bar).expect("a row wider than the view has a bar");
+    let thumb = fixture.part_rect(id, bar.at(0)).expect("the bar's thumb");
+    assert!(track.contains_rect(thumb) && thumb.width() < track.width(), "the thumb is part of a longer track: {thumb:?}, {track:?}");
+    let before = fixture.by_label("Page 1").expect("first page").rect.left();
+    fixture.drag_at(thumb.center(), vec2(thumb.width() / 2.0, 0.0)).settle();
+    let after = fixture.by_label("Page 1").expect("first page").rect.left();
+    assert!(after < before, "dragging the thumb along scrolls the pages the other way: {before} to {after}");
 }
 
 #[trial]
