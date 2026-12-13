@@ -677,12 +677,18 @@ impl ItemLayout for GridLayout {
     fn visible(&self, offset: ScrollPos, view: Vec2, out: &mut Vec<usize>) {
         match &self.kind {
             Kind::Equal { tiles, inset } => tiles.visible(shifted(offset, *inset), view, out),
-            Kind::Arranged { arrangement, starts, .. } => {
+            Kind::Arranged { arrangement, starts, around, .. } => {
                 let top = offset.y as f32;
                 let bottom = top + view.y;
+                let (left, right) = (offset.x as f32, offset.x as f32 + view.x);
                 let mut found: Vec<usize> = Vec::new();
                 for row in &arrangement.rows[arrangement.rows_between(top, bottom)] {
-                    found.extend(row.tiles.clone().map(|tile| outline_position(starts, tile)));
+                    // A row wider than the view (a single row of many tiles) builds only the tiles in the view's span.
+                    let across = row.tiles.clone().filter(|&tile| {
+                        let card = Self::card(arrangement, *around, tile);
+                        card.right() >= left && card.left() <= right
+                    });
+                    found.extend(across.map(|tile| outline_position(starts, tile)));
                 }
                 let pinned = arrangement.pinned(top).map(|(group, _)| group);
                 let shown = arrangement.headers.iter().enumerate().filter(|(_, header)| header.bottom() >= top && header.top() <= bottom);

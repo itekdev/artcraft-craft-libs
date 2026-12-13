@@ -68,6 +68,21 @@ fn a_wide_thumbnail_strip_keeps_pages_in_one_column() {
     assert!(second.top() >= first.bottom(), "the strip stays in page order vertically: {first:?}, {second:?}");
 }
 
+/// Row mode keeps every page in one row, side by side, even in a room too narrow for them all.
+#[trial]
+fn a_thumbnail_row_keeps_pages_in_one_row() {
+    let pages = DemoPages::new(6);
+    let mut picked = Selection::default();
+    let mut fixture = Fixture::new(move |ui| {
+        let _ = PageThumbnails::new("Pages", &pages, &mut picked, 0, PAPER).arrangement(ThumbnailArrangement::Row).show(ui);
+    });
+    fixture.room(vec2(240.0, 400.0)).settle();
+    let first = fixture.by_label("Page 1").expect("first page").rect;
+    let second = fixture.by_label("Page 2").expect("second page").rect;
+    assert!(second.left() >= first.right(), "the row runs in page order sideways: {first:?}, {second:?}");
+    assert!(first.top() == second.top(), "the pages share one row: {first:?}, {second:?}");
+}
+
 #[trial]
 fn organize_keeps_room_above_and_below_landscape_pages() {
     struct Landscape(DemoPages);

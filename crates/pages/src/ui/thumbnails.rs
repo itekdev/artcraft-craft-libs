@@ -36,8 +36,8 @@ use craft_ui::runtime::drag::OsFile;
 use craft_ui::runtime::env::{Env, Label};
 use craft_ui::style::DataColor;
 use craft_ui::tile_grid::{
-    CaptionPlace, GridEvent, GridZoom, PictureEdge, TailRow, ThumbnailSlider, Tile, TileActionPlace, TileGrid, TileGroup, TileMark, TilePartEvent,
-    TileZoom, card_picture_side,
+    CaptionPlace, ColumnRule, GridEvent, GridZoom, PictureEdge, TailRow, ThumbnailSlider, Tile, TileActionPlace, TileGrid, TileGroup, TileMark,
+    TilePartEvent, TileZoom, card_picture_side,
 };
 use egui::{Id, Pos2, Response, Ui};
 
@@ -177,6 +177,8 @@ pub enum ThumbnailArrangement {
     Strip,
     /// The Organize grid: no size row, check boxes, actions in the band and insert gaps when editable.
     Organize,
+    /// Row mode: number of rows = 1
+    Row,
 }
 
 /// The panel's result.
@@ -474,7 +476,9 @@ impl<'a> PageThumbnails<'a> {
             .picks_beside_current(picks_beside_current)
             .groups(&groups)
             .tail(&tail);
-        if !organize {
+        if arrangement == ThumbnailArrangement::Row {
+            grid = grid.column_rule(ColumnRule::SingleRow).sizing(Sizing::FillWidth);
+        } else if !organize {
             grid = grid.card_columns(1).sizing(Sizing::Content);
         }
         if let Some(page) = reveal {

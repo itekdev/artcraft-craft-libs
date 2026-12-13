@@ -100,6 +100,9 @@ pub enum ColumnRule {
         /// The most columns allowed.
         most_columns: usize,
     },
+    /// One row of cards at the zoomed card width, however many tiles there are; the row scrolls sideways when it is
+    /// wider than the view.
+    SingleRow,
 }
 
 impl ColumnRule {
@@ -707,7 +710,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
 
     /// A card is the picture plus what the tile adds around it in every tiling.
     fn laid_out(&self, source: &dyn ItemSource<K>, room: Vec2, item: Option<Vec2>, cx: &StyleCx<'_>) -> GridLayout {
-        let width = room.x.max(1.0);
+        let mut width = room.x.max(1.0);
         let style = GridSizes::of(cx, self);
         let mut spacing = self.arrange_spacing(&style);
         let around = style.around.get(self.caption, self.detail_line);
@@ -723,6 +726,12 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
         let mut fitted = false;
         match rule {
             ColumnRule::Zoom => {}
+            ColumnRule::SingleRow => {
+                let count = normalize_columns(aspects.len());
+                columns = Some(count);
+                // The arrangement is as wide as its row, not the view; `width` is what `GridLayout::arranged` records.
+                width = width.max(count as f32 * (side + around.width()) + (count - 1) as f32 * spacing.gap + 2.0 * spacing.inset);
+            }
             ColumnRule::FillRow | ColumnRule::Exactly(_) => {
                 let count = match rule {
                     ColumnRule::Exactly(count) => normalize_columns(count),
