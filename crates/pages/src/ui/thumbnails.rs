@@ -425,24 +425,40 @@ impl<'a> PageThumbnails<'a> {
             reveal,
             picks_beside_current,
         } = self;
-        let organize = arrangement == ThumbnailArrangement::Organize;
+        let organize = arrangement == ThumbnailArrangement::Organize; //Organize;
         let env = Env::of(ui);
         let words = env.words::<ThumbnailWords>();
         let count = source.page_count();
         let mut events = Vec::new();
 
         let mut zoom = zoom;
-        if !organize && let Some(zoom) = zoom.as_deref_mut() {
-            ThumbnailSlider::new(words.size.clone(), Bind::bound(zoom), THUMBNAIL_ZOOM).show(ui);
+
+        match arrangement {
+            ThumbnailArrangement::Organize => {
+                // Handle organize arrangement
+            }
+            ThumbnailArrangement::SingleRow => {
+                // Handle strip arrangement
+            }
+            _ => {
+                // Handle other arrangements
+                if !organize && let Some(zoom) = zoom.as_deref_mut() {
+                    ThumbnailSlider::new(words.size.clone(), Bind::bound(zoom), THUMBNAIL_ZOOM).show(ui);
+                }
+            }
         }
+        // if !organize && let Some(zoom) = zoom.as_deref_mut() {
+        //     ThumbnailSlider::new(words.size.clone(), Bind::bound(zoom), THUMBNAIL_ZOOM).show(ui);
+        // }
         // The side is the width a tile's picture is measured and drawn at: Organize's tiles take the card thumbnail (their
         // cells are the grid's portrait frame), and the strip's cell is the card thumbnail times the zoom, so the zoomed
         // side is what bounds a strip card's height at any zoom.
         let factor = zoom.as_deref().copied().filter(|zoom| zoom.is_finite() && *zoom > 0.0).unwrap_or(1.0) as f32;
         let card = card_picture_side(ui);
-        let side = card * if organize { 1.0 } else { factor };
+        let side = card * 1.0; //if organize { 1.0 } else { factor };
         let limit = ratio_limit(side);
-        let range = if organize { ORGANIZE_ZOOM } else { THUMBNAIL_ZOOM };
+        let range = if arrangement!=ThumbnailArrangement::Strip  { ORGANIZE_ZOOM } else { THUMBNAIL_ZOOM };
+
         let grid_zoom = match zoom {
             Some(zoom) => GridZoom::Bound(Bind::bound(zoom), range),
             None => GridZoom::Fixed(1.0),
@@ -465,6 +481,8 @@ impl<'a> PageThumbnails<'a> {
         let new_page = count + groups.len();
         let tail: Vec<TailRow<usize>> = if new_page_row { vec![TailRow::new(new_page, words.new_page.clone())] } else { Vec::new() };
         let aspect = grid_aspect(source, organize, limit);
+        //let aspect = grid_aspect(source, true, limit);
+
         let mut grid = TileGrid::<usize>::new(label)
             .id_source(id)
             .selection(Bind::bound(&mut *picked))

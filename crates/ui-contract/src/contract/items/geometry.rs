@@ -32,6 +32,19 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
     /// Whether the scroll bar shows over the rows' rect `view`: the rows scroll and run past its height, or the bar
     /// zooms them.
     pub(super) fn shows_bar(&self, view: Rect) -> bool {
+        // TEMP DEBUG: remove before committing.
+        // eprintln!(
+        //     "shows_bar: view={view:?} view.height()={} max_offset={} min_offset={} content.y={} lead_room={} end_align={} bar_zooms={} scrolls={} in_view={}",
+        //     view.height(),
+        //     self.max_offset(view.height()),
+        //     self.min_offset(view.height()),
+        //     self.content.y,
+        //     self.lead_room,
+        //     self.end_align,
+        //     self.bar_zooms,
+        //     self.scrolls,
+        //     self.in_view,
+        // );
         self.scrolls && !self.in_view && (self.bar_zooms || self.max_offset(view.height()) > self.min_offset(view.height()))
     }
 

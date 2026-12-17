@@ -29,8 +29,8 @@ use crate::runtime::commands::FireSource;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, Flags, FocusLook, RuleKind, StyleColor, StyleCx};
 use craft_behavior::{
-    ColumnKey, ColumnWidth, DisplayOrder as _, DropOperation, EditEvent, HitLevel, HitPriority, Intent, ItemLayout as _, ItemSource, Metrics, Mixed,
-    NavShape, PartKey, PointerButton, PressPhase, Roving, Selection, Sense,
+    Axis, ColumnKey, ColumnWidth, DisplayOrder as _, DropOperation, EditEvent, HitLevel, HitPriority, Intent, ItemLayout as _, ItemSource, Metrics,
+    Mixed, NavShape, PartKey, PointerButton, PressPhase, Roving, Selection, Sense,
 };
 use craft_keymap::{Chord, Key, Mods};
 use egui::{CornerRadius, Pos2, Rect, Response, Ui, Vec2, pos2, vec2};
@@ -648,6 +648,13 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
     #[must_use]
     pub fn hscrolls(mut self, on: bool) -> Self {
         self.items = self.items.hscrolls(on);
+        self
+    }
+
+    /// The axis the tiles overflow along (`CollectionProps::overflow`); vertical by default.
+    #[must_use]
+    pub fn overflow(mut self, axis: Axis) -> Self {
+        self.items = self.items.overflow(axis);
         self
     }
 
