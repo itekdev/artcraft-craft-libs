@@ -1,0 +1,24 @@
+[package]
+name = "pdf-thumbnails"
+description = "Demo egui app: two panels of PDF page thumbnails, opened by button or drag and drop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-behavior = { workspace = true }
+craft-dialogs = { workspace = true }
+craft-host = { workspace = true }
+craft-pages = { workspace = true, features = ["ui"] }
+craft-pdf = { workspace = true, features = ["raster"] }
+craft-theme = { workspace = true }
+craft-ui = { workspace = true, features = ["app"] }
+egui = { workspace = true }
+eframe = { version = "0.37", default-features = false }
+kurbo = { workspace = true }

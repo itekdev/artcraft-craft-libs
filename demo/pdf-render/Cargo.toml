@@ -1,0 +1,16 @@
+[package]
+name = "pdf-render"
+description = "Demo command line app: render the pages of a PDF as PNG images"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-pdf = { workspace = true, features = ["raster"] }
+craft-png = { workspace = true }
